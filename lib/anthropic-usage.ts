@@ -109,14 +109,22 @@ export function computeCostUSD(
 
 // ─── Anthropic Admin API types ────────────────────────────────────────────────
 
+const UsageResultSchema = z.object({
+  model: z.string().nullable().optional(),
+  uncached_input_tokens: z.number().default(0),
+  output_tokens: z.number().default(0),
+  cache_read_input_tokens: z.number().default(0),
+  cache_creation: z.object({
+    ephemeral_1h_input_tokens: z.number().default(0),
+    ephemeral_5m_input_tokens: z.number().default(0),
+  }).optional().default({ ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 }),
+  workspace_id: z.string().nullable().optional(),
+})
+
 const UsageBucketSchema = z.object({
-  start_time: z.string(),
-  end_time: z.string(),
-  model: z.string().optional().default('unknown'),
-  input_tokens: z.number().optional().default(0),
-  output_tokens: z.number().optional().default(0),
-  cache_read_input_tokens: z.number().optional().default(0),
-  cache_creation_input_tokens: z.number().optional().default(0),
+  starting_at: z.string(),
+  ending_at: z.string(),
+  results: z.array(UsageResultSchema),
 })
 
 const UsageResponseSchema = z.object({
@@ -170,22 +178,28 @@ export async function fetchUsageFromAPI(range: DateRange): Promise<UsageRecord[]
     const parsed = UsageResponseSchema.parse(json)
 
     for (const bucket of parsed.data) {
-      const date = format(new Date(bucket.start_time), 'yyyy-MM-dd')
-      const inputTokens = bucket.input_tokens
-      const outputTokens = bucket.output_tokens
-      const cacheReadTokens = bucket.cache_read_input_tokens
-      const cacheWriteTokens = bucket.cache_creation_input_tokens
+      const date = format(new Date(bucket.starting_at), 'yyyy-MM-dd')
 
-      records.push({
-        date,
-        model: bucket.model,
-        inputTokens,
-        outputTokens,
-        cacheReadTokens,
-        cacheWriteTokens,
-        costUSD: computeCostUSD(bucket.model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens),
-        source: 'api',
-      })
+      for (const result of bucket.results) {
+        const model = result.model ?? 'unknown'
+        const inputTokens = result.uncached_input_tokens
+        const outputTokens = result.output_tokens
+        const cacheReadTokens = result.cache_read_input_tokens
+        const cacheWriteTokens =
+          (result.cache_creation?.ephemeral_1h_input_tokens ?? 0) +
+          (result.cache_creation?.ephemeral_5m_input_tokens ?? 0)
+
+        records.push({
+          date,
+          model,
+          inputTokens,
+          outputTokens,
+          cacheReadTokens,
+          cacheWriteTokens,
+          costUSD: computeCostUSD(model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens),
+          source: 'api',
+        })
+      }
     }
 
     page = parsed.has_more ? parsed.next_page : null
