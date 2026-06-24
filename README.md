@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Claude Budget Analyzer
 
-## Getting Started
+Personal usage analytics and budget management dashboard for your Anthropic account. Built with Next.js 16, Tailwind CSS v4, and Recharts.
 
-First, run the development server:
+## Features
+
+- **Spend over time** — stacked area chart by model (daily buckets)
+- **Budget health** — 0–100 score, credit runway, 30-day projection
+- **Usage by project** — cost breakdown per workspace/integration
+- **Model efficiency table** — sortable by cost, tokens, cache hit rate
+- **Scheduled tasks panel** — recurring usage with monthly cost estimates
+- **Budget recommendations** — actionable savings tips (model substitution, caching, batching)
+
+## Setup
+
+### 1. Install dependencies
+
+```bash
+npm install
+```
+
+### 2. Configure environment
+
+```bash
+cp .env.example .env.local
+```
+
+Edit `.env.local`:
+
+| Variable | Description |
+|---|---|
+| `ANTHROPIC_ADMIN_KEY` | Admin API key (`sk-ant-admin01-...`). Required for live data. [Create one here](https://console.anthropic.com/settings/admin-keys). Only available to **organization** accounts. |
+| `NEXT_PUBLIC_USE_MOCK_DATA` | Set to `true` to use realistic mock data (default). |
+
+> **Note:** If you have an individual Anthropic account (not an organization), the Admin API is not available. Run with `NEXT_PUBLIC_USE_MOCK_DATA=true`.
+
+### 3. Run locally
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Live data vs mock data
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The app auto-falls back to mock data when:
+- `NEXT_PUBLIC_USE_MOCK_DATA=true` is set, **or**
+- `ANTHROPIC_ADMIN_KEY` is not present
 
-## Learn More
+The nav shows a grey "Mock data" badge when mock mode is active.
 
-To learn more about Next.js, take a look at the following resources:
+## API routes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Route | Auth | Description |
+|---|---|---|
+| `GET /api/usage?days=30` | Internal (server-side only) | Fetches and aggregates usage records |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The `ANTHROPIC_ADMIN_KEY` is **never exposed to the browser** — all Anthropic API calls happen inside the Next.js API route.
 
-## Deploy on Vercel
+## Deploy to Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npx vercel --prod
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Add `ANTHROPIC_ADMIN_KEY` as a Vercel environment variable in your project settings, or leave it unset to run in mock mode.
+
+## Tech stack
+
+- [Next.js 16](https://nextjs.org) — App Router, server-side API routes
+- [Tailwind CSS v4](https://tailwindcss.com) — utility-first CSS
+- [Recharts](https://recharts.org) — stacked area chart, horizontal bar chart
+- [date-fns](https://date-fns.org) — date manipulation
+- [Zod](https://zod.dev) — API response validation
